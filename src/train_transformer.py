@@ -31,6 +31,27 @@ class HFSpamDataset(Dataset):
         return item
 
 
+def load_tokenizer(model_name: str):
+    try:
+        return AutoTokenizer.from_pretrained(model_name)
+    except Exception:
+        return AutoTokenizer.from_pretrained(model_name, use_fast=False)
+
+
+def predict_probs(model, loader, device: torch.device) -> np.ndarray:
+    model.eval()
+    probs_list = []
+    with torch.no_grad():
+        for batch in loader:
+            logits = model(
+                input_ids=batch["input_ids"].to(device),
+                attention_mask=batch["attention_mask"].to(device),
+            ).logits
+            probs = torch.softmax(logits, dim=-1)[:, 1]
+            probs_list.extend(probs.cpu().numpy().tolist())
+    return np.array(probs_list, dtype=np.float32)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model_name", default="prajjwal1/bert-tiny")
@@ -40,17 +61,22 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=3e-5)
     args = parser.parse_args()
 
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     device = torch.device("cpu")
+
     train_df = pd.read_csv("data/train.csv").fillna({"text_nn": ""})
+    val_df = pd.read_csv("data/val.csv").fillna({"text_nn": ""})
     test_df = pd.read_csv("data/test.csv").fillna({"text_nn": ""})
 
-    tokenizer = AutoTokenizer.from_pretrained(args.model_name)
+    tokenizer = load_tokenizer(args.model_name)
     model = AutoModelForSequenceClassification.from_pretrained(args.model_name, num_labels=2).to(device)
 
     train_ds = HFSpamDataset(train_df["text_nn"], train_df["y"], tokenizer, args.max_len)
+    val_ds = HFSpamDataset(val_df["text_nn"], val_df["y"], tokenizer, args.max_len)
     test_ds = HFSpamDataset(test_df["text_nn"], test_df["y"], tokenizer, args.max_len)
 
     train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True)
+    val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False)
     test_loader = DataLoader(test_ds, batch_size=args.batch_size, shuffle=False)
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
@@ -73,8 +99,10 @@ def main() -> None:
         print(f"[{args.model_name}] Epoch {epoch}/{args.epochs} - loss: {total_loss / len(train_ds):.4f}")
     train_sec = time.perf_counter() - t0
 
+    val_probs = predict_probs(model, val_loader, device)
+
     model.eval()
-    preds_list = []
+    test_probs_list = []
     t1 = time.perf_counter()
     with torch.no_grad():
         for batch in test_loader:
@@ -82,11 +110,17 @@ def main() -> None:
                 input_ids=batch["input_ids"].to(device),
                 attention_mask=batch["attention_mask"].to(device),
             ).logits
-            preds_list.extend(torch.argmax(logits, dim=-1).cpu().numpy().tolist())
+            probs = torch.softmax(logits, dim=-1)[:, 1]
+            test_probs_list.extend(probs.cpu().numpy().tolist())
     infer_ms = (time.perf_counter() - t1) * 1000.0 / len(test_ds)
 
+    test_probs = np.array(test_probs_list, dtype=np.float32)
     y_test = test_df["y"].to_numpy()
-    preds = np.array(preds_list)
+    preds = (test_probs >= 0.5).astype(int)
+
+    safe_name = f"Transformer_{args.model_name.replace('/', '_')}"
+    np.save(RESULTS_DIR / f"{safe_name}_val_probs.npy", val_probs)
+    np.save(RESULTS_DIR / f"{safe_name}_test_probs.npy", test_probs)
 
     precision, recall, f1, _ = precision_recall_fscore_support(
         y_test, preds, pos_label=1, average="binary", zero_division=0

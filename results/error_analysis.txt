@@ -1,0 +1,13 @@
+[BiLSTM_PyTorch] best_val_th=0.45 -> test P=0.9184, R=0.9184, F1=0.9184 (FP=8, FN=8)
+  False Positives (ham -> spam):
+    - (0.744) Hi missed your Call and my mumHas beendropping red wine all over theplace! what is your adress?
+    - (0.483) Your daily text from me – a favour this time
+    - (0.786) Double eviction this week - Spiral and Michael and good riddance to them!
+    - (0.774) Please protect yourself from e-threats. SIB never asks for sensitive information like Passwords,ATM/SMS PIN thru email. Never share your password with anybody.
+    - (0.609) Ok. Every night take a warm bath drink a cup of milk and you'll see a work of magic. You still need to loose weight. Just so that you know
+  False Negatives (spam -> ham):
+    - (0.045) Check Out Choose Your Babe Videos @ sms.shsex.netUN fgkslpoPW fgkslpo
+    - (0.376) Latest News! Police station toilet stolen, cops have nothing to go on!
+    - (0.036) Bought one ringtone and now getting texts costing 3 pound offering more tones etc
+    - (0.027) Babe: U want me dont u baby! Im nasty and have a thing 4 filthyguys. Fancy a rude time with a sexy bitch. How about we go slo n hard! Txt XXX SLO(4msgs)
+    - (0.012) In The Simpsons Movie released in July 2007 name the band that died at the start of the film? A-Green Day, B-Blue Day, C-Red Day. (Send A, B or C)

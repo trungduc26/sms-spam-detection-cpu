@@ -3,3 +3,5 @@
 {"model": "BiLSTM_PyTorch", "spam_precision": 0.5108, "spam_recall": 0.9694, "spam_f1": 0.669, "train_time_sec": 30.5742, "infer_ms_per_msg": 0.3032, "confusion_matrix": [[587, 91], [3, 95]]}
 {"model": "BiLSTM_PyTorch", "spam_precision": 0.5108, "spam_recall": 0.9694, "spam_f1": 0.669, "train_time_sec": 26.8173, "infer_ms_per_msg": 0.2727, "confusion_matrix": [[587, 91], [3, 95]]}
 {"model": "BiLSTM_PyTorch", "spam_precision": 0.5108, "spam_recall": 0.9694, "spam_f1": 0.669, "train_time_sec": 22.9536, "infer_ms_per_msg": 0.2748, "confusion_matrix": [[587, 91], [3, 95]]}
+{"model": "BiLSTM_PyTorch", "spam_precision": 0.5108, "spam_recall": 0.9694, "spam_f1": 0.669, "train_time_sec": 22.2358, "infer_ms_per_msg": 0.2786, "confusion_matrix": [[587, 91], [3, 95]]}
+{"model": "BiLSTM_PyTorch", "threshold": 0.45, "val_spam_f1": 0.9255, "spam_precision": 0.9184, "spam_recall": 0.9184, "spam_f1": 0.9184, "train_time_sec": 28.1393, "infer_ms_per_msg": 0.3128, "confusion_matrix": [[670, 8], [8, 90]]}
