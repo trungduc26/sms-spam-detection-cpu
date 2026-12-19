@@ -1,0 +1,2 @@
+model,spam_precision,spam_recall,spam_f1,train_time_sec,infer_ms_per_msg
+BiLSTM_PyTorch,0.5108,0.9694,0.669,26.8173,0.2727
