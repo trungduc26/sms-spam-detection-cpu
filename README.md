@@ -102,7 +102,6 @@ Cấu hình máy chạy: CPU `<tên CPU>`, RAM `<…>` GB, Python `<…>`, PyTor
 
 ## 5. Nhận xét
 
-> *Điền dựa trên bảng kết quả và `results/error_analysis.txt`. Xóa phần gợi ý sau khi viết xong.*
 
 - **Mô hình tốt nhất về F1 lớp spam:** … (F1 = …, P = …, R = …).
 - **So sánh mô hình cổ điển và mô hình sâu:** Naive Bayes/SVM đạt F1 … trong … giây huấn luyện,
