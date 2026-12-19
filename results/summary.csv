@@ -1,2 +1,4 @@
-model,spam_precision,spam_recall,spam_f1,train_time_sec,infer_ms_per_msg,threshold,val_spam_f1
-BiLSTM_PyTorch,0.9184,0.9184,0.9184,28.1393,0.3128,0.45,0.9255
+model,threshold,val_spam_f1,spam_precision,spam_recall,spam_f1,spam_pr_auc,train_time_sec,infer_ms_per_msg
+NaiveBayes_TFIDF,0.37,0.9637,0.9785,0.9286,0.9529,0.9745,0.0961,0.0139
+SVM_TFIDF,0.23,0.9557,0.93,0.949,0.9394,0.9777,0.2917,0.0167
+BiLSTM_PyTorch,0.38,0.9538,0.9293,0.9388,0.934,0.9722,58.4133,0.2829

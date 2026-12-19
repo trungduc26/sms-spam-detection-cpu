@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -25,12 +26,25 @@ def main() -> None:
         print("results/metrics.jsonl đang rỗng.")
         return
 
-    df = pd.DataFrame(rows).drop_duplicates(subset=["model"], keep="last").reset_index(drop=True)
+    df = pd.DataFrame(rows).drop_duplicates(subset=["model"], keep="last")
+    order = {"NaiveBayes": 0, "SVM": 1, "BiLSTM": 2, "Transformer": 3}
+    df["_o"] = df["model"].map(lambda m: next((v for k, v in order.items() if m.startswith(k)), 9))
+    df = df.sort_values("_o").drop(columns="_o").reset_index(drop=True)
+
     summary_df = df.drop(columns=["confusion_matrix"], errors="ignore")
     summary_df.to_csv(RESULTS_DIR / "summary.csv", index=False)
     print(summary_df.to_string(index=False))
 
-    # 1. Biểu đồ Precision / Recall / F1 cho lớp spam
+    # Bảng Markdown để dán vào README
+    cols = ["model", "spam_precision", "spam_recall", "spam_f1", "spam_pr_auc",
+            "threshold", "train_time_sec", "infer_ms_per_msg"]
+    cols = [c for c in cols if c in summary_df.columns]
+    md = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    for _, r in summary_df[cols].iterrows():
+        md.append("| " + " | ".join(str(r[c]) for c in cols) + " |")
+    (RESULTS_DIR / "summary.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+
+    # Biểu đồ Precision / Recall / F1 cho lớp spam
     x = np.arange(len(df))
     w = 0.25
     plt.figure(figsize=(10, 5))
@@ -46,7 +60,7 @@ def main() -> None:
     plt.savefig(RESULTS_DIR / "spam_metrics.png", dpi=200, bbox_inches="tight")
     plt.close()
 
-    # 2. Confusion Matrix từng mô hình
+    # Confusion matrix từng mô hình
     valid_rows = [r for r in df.to_dict(orient="records") if r.get("confusion_matrix") is not None]
     if not valid_rows:
         return

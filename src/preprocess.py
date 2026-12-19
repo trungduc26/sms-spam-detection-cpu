@@ -26,8 +26,17 @@ def clean_ml(text: str) -> str:
 
 
 def main() -> None:
-    df = pd.read_csv(RAW_PATH, sep="\t", header=None, names=["label", "text"])
-    df = df.dropna(subset=["label", "text"]).drop_duplicates(subset=["label", "text"]).reset_index(drop=True)
+    if not RAW_PATH.exists():
+        raise SystemExit(
+            f"Không thấy {RAW_PATH}. Tải UCI SMS Spam Collection và đặt file "
+            "'SMSSpamCollection' vào thư mục data/."
+        )
+    df = pd.read_csv(RAW_PATH, sep="\t", header=None, names=["label", "text"], quoting=3)
+    n_raw = len(df)
+    df = df.dropna(subset=["label", "text"]).drop_duplicates(subset=["label", "text"])
+    df = df.drop_duplicates(subset=["text"], keep=False).reset_index(drop=True)
+    print(f"Loaded {n_raw} rows -> {len(df)} rows after removing duplicates.")
+
     df["y"] = (df["label"].str.strip().str.lower() == "spam").astype(int)
     df["text_raw"] = df["text"].astype(str).str.strip()
     df["text_ml"] = df["text_raw"].apply(clean_ml)

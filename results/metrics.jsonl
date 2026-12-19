@@ -1,7 +1,3 @@
-{"model": "BiLSTM_PyTorch", "spam_precision": 0.7808, "spam_recall": 0.8702, "spam_f1": 0.8231, "train_time_sec": 30.3572, "infer_ms_per_msg": 0.2845, "confusion_matrix": [[871, 32], [17, 114]]}
-{"model": "BiLSTM_PyTorch", "spam_precision": 0.7808, "spam_recall": 0.8702, "spam_f1": 0.8231, "train_time_sec": 30.0049, "infer_ms_per_msg": 0.3184, "confusion_matrix": [[871, 32], [17, 114]]}
-{"model": "BiLSTM_PyTorch", "spam_precision": 0.5108, "spam_recall": 0.9694, "spam_f1": 0.669, "train_time_sec": 30.5742, "infer_ms_per_msg": 0.3032, "confusion_matrix": [[587, 91], [3, 95]]}
-{"model": "BiLSTM_PyTorch", "spam_precision": 0.5108, "spam_recall": 0.9694, "spam_f1": 0.669, "train_time_sec": 26.8173, "infer_ms_per_msg": 0.2727, "confusion_matrix": [[587, 91], [3, 95]]}
-{"model": "BiLSTM_PyTorch", "spam_precision": 0.5108, "spam_recall": 0.9694, "spam_f1": 0.669, "train_time_sec": 22.9536, "infer_ms_per_msg": 0.2748, "confusion_matrix": [[587, 91], [3, 95]]}
-{"model": "BiLSTM_PyTorch", "spam_precision": 0.5108, "spam_recall": 0.9694, "spam_f1": 0.669, "train_time_sec": 22.2358, "infer_ms_per_msg": 0.2786, "confusion_matrix": [[587, 91], [3, 95]]}
-{"model": "BiLSTM_PyTorch", "threshold": 0.45, "val_spam_f1": 0.9255, "spam_precision": 0.9184, "spam_recall": 0.9184, "spam_f1": 0.9184, "train_time_sec": 28.1393, "infer_ms_per_msg": 0.3128, "confusion_matrix": [[670, 8], [8, 90]]}
+{"model": "NaiveBayes_TFIDF", "threshold": 0.37, "val_spam_f1": 0.9637, "spam_precision": 0.9785, "spam_recall": 0.9286, "spam_f1": 0.9529, "spam_pr_auc": 0.9745, "train_time_sec": 0.0961, "infer_ms_per_msg": 0.0139, "confusion_matrix": [[676, 2], [7, 91]]}
+{"model": "SVM_TFIDF", "threshold": 0.23, "val_spam_f1": 0.9557, "spam_precision": 0.93, "spam_recall": 0.949, "spam_f1": 0.9394, "spam_pr_auc": 0.9777, "train_time_sec": 0.2917, "infer_ms_per_msg": 0.0167, "confusion_matrix": [[671, 7], [5, 93]]}
+{"model": "BiLSTM_PyTorch", "threshold": 0.38, "val_spam_f1": 0.9538, "spam_precision": 0.9293, "spam_recall": 0.9388, "spam_f1": 0.934, "spam_pr_auc": 0.9722, "train_time_sec": 58.4133, "infer_ms_per_msg": 0.2829, "confusion_matrix": [[671, 7], [6, 92]]}

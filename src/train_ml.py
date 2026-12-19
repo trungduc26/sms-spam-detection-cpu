@@ -1,142 +1,71 @@
-import json
-import random
 import time
-from collections import Counter
-from pathlib import Path
+
 import numpy as np
-import pandas as pd
-import torch
-import torch.nn as nn
-from sklearn.metrics import classification_report, confusion_matrix, precision_recall_fscore_support
-from torch.utils.data import DataLoader, Dataset
+from sklearn.calibration import CalibratedClassifierCV
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics import average_precision_score
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.svm import LinearSVC
 
-MAX_LEN = 100
-BATCH_SIZE = 64
-EPOCHS = 6
-LR = 1e-3
-RESULTS_DIR = Path("results")
+from common import SEED, class_weight_spam, load_splits, report_and_log, save_probs, seed_all
 
-
-def seed_all(seed: int = 42) -> None:
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
+NB_ALPHAS = [0.01, 0.03, 0.1, 0.3, 1.0]
+SVM_CS = [0.1, 0.3, 1.0, 3.0]
 
 
-def tokenize(text: str) -> list[str]:
-    return str(text).split()
+def spam_proba(model, X) -> np.ndarray:
+    return model.predict_proba(X)[:, 1]
 
 
-class SpamDataset(Dataset):
-    def __init__(self, texts, labels, vocab):
-        self.seqs = [self.encode(t, vocab) for t in texts]
-        self.labels = list(labels)
-
-    @staticmethod
-    def encode(text: str, vocab: dict[str, int]) -> list[int]:
-        ids = [vocab.get(tok, 1) for tok in tokenize(text)[:MAX_LEN]]
-        if len(ids) < MAX_LEN:
-            ids += [0] * (MAX_LEN - len(ids))
-        return ids
-
-    def __len__(self) -> int:
-        return len(self.labels)
-
-    def __getitem__(self, idx: int):
-        return torch.tensor(self.seqs[idx], dtype=torch.long), torch.tensor(self.labels[idx], dtype=torch.float32)
+def run_naive_bayes(Xtr, ytr, Xva, yva):
+    best = (-1.0, None)
+    for alpha in NB_ALPHAS:
+        model = MultinomialNB(alpha=alpha).fit(Xtr, ytr)
+        score = average_precision_score(yva, spam_proba(model, Xva))
+        if score > best[0]:
+            best = (score, alpha)
+    print(f"[NaiveBayes] alpha={best[1]} (val PR-AUC={best[0]:.4f})")
+    return MultinomialNB(alpha=best[1]).fit(Xtr, ytr)
 
 
-class LSTMClassifier(nn.Module):
-    def __init__(self, vocab_size: int, embed_dim: int = 128, hidden_dim: int = 128):
-        super().__init__()
-        self.embedding = nn.Embedding(vocab_size, embed_dim, padding_idx=0)
-        self.lstm = nn.LSTM(embed_dim, hidden_dim, batch_first=True, bidirectional=True)
-        self.dropout = nn.Dropout(0.3)
-        self.fc = nn.Linear(hidden_dim * 2, 1)
-
-    def forward(self, x):
-        emb = self.dropout(self.embedding(x))
-        out, _ = self.lstm(emb)
-        pooled = out.mean(dim=1)
-        return self.fc(self.dropout(pooled)).squeeze(1)
+def run_svm(Xtr, ytr, Xva, yva):
+    w = class_weight_spam(ytr)
+    best = (-1.0, None)
+    for c in SVM_CS:
+        model = CalibratedClassifierCV(
+            LinearSVC(C=c, class_weight={0: 1.0, 1: w}, random_state=SEED),
+            method="sigmoid", cv=3,
+        ).fit(Xtr, ytr)
+        score = average_precision_score(yva, spam_proba(model, Xva))
+        if score > best[0]:
+            best = (score, c)
+    print(f"[SVM] C={best[1]}, class_weight_spam={w:.2f} (val PR-AUC={best[0]:.4f})")
+    return CalibratedClassifierCV(
+        LinearSVC(C=best[1], class_weight={0: 1.0, 1: w}, random_state=SEED),
+        method="sigmoid", cv=3,
+    ).fit(Xtr, ytr)
 
 
 def main() -> None:
-    seed_all(42)
-    device = torch.device("cpu")
+    seed_all(SEED)
+    train_df, val_df, test_df = load_splits()
+    ytr, yva, yte = train_df["y"].to_numpy(), val_df["y"].to_numpy(), test_df["y"].to_numpy()
 
-    train_df = pd.read_csv("data/train.csv").fillna({"text_nn": ""})
-    test_df = pd.read_csv("data/test.csv").fillna({"text_nn": ""})
+    for name, runner in [("NaiveBayes_TFIDF", run_naive_bayes), ("SVM_TFIDF", run_svm)]:
+        t0 = time.perf_counter()
+        vec = TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True)
+        Xtr = vec.fit_transform(train_df["text_ml"])   # chỉ fit trên train
+        Xva = vec.transform(val_df["text_ml"])
+        model = runner(Xtr, ytr, Xva, yva)
+        train_sec = time.perf_counter() - t0
 
-    counter = Counter()
-    for t in train_df["text_nn"]:
-        counter.update(tokenize(t))
+        val_probs = spam_proba(model, Xva)
+        t1 = time.perf_counter()
+        test_probs = spam_proba(model, vec.transform(test_df["text_ml"]))
+        infer_ms = (time.perf_counter() - t1) * 1000.0 / len(test_df)
 
-    vocab = {"<pad>": 0, "<unk>": 1}
-    for tok, freq in counter.items():
-        if freq >= 2:
-            vocab[tok] = len(vocab)
-
-    train_ds = SpamDataset(train_df["text_nn"], train_df["y"], vocab)
-    test_ds = SpamDataset(test_df["text_nn"], test_df["y"], vocab)
-
-    train_loader = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True)
-    test_loader = DataLoader(test_ds, batch_size=BATCH_SIZE, shuffle=False)
-
-    pos_count = max(1, int((train_df["y"] == 1).sum()))
-    neg_count = max(1, int((train_df["y"] == 0).sum()))
-    pos_weight = torch.tensor([neg_count / pos_count], dtype=torch.float32, device=device)
-
-    model = LSTMClassifier(len(vocab)).to(device)
-    criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=1e-4)
-
-    t0 = time.perf_counter()
-    for epoch in range(1, EPOCHS + 1):
-        model.train()
-        total_loss = 0.0
-        for x, y in train_loader:
-            x, y = x.to(device), y.to(device)
-            optimizer.zero_grad()
-            logits = model(x)
-            loss = criterion(logits, y)
-            loss.backward()
-            optimizer.step()
-            total_loss += loss.item() * len(y)
-        print(f"Epoch {epoch}/{EPOCHS} - loss: {total_loss / len(train_ds):.4f}")
-    train_sec = time.perf_counter() - t0
-
-    model.eval()
-    all_preds = []
-    t1 = time.perf_counter()
-    with torch.no_grad():
-        for x, _ in test_loader:
-            logits = model(x.to(device))
-            probs = torch.sigmoid(logits)
-            all_preds.extend((probs >= 0.5).int().cpu().numpy().tolist())
-    infer_ms = (time.perf_counter() - t1) * 1000.0 / len(test_ds)
-
-    y_test = test_df["y"].to_numpy()
-    preds = np.array(all_preds)
-
-    precision, recall, f1, _ = precision_recall_fscore_support(
-        y_test, preds, pos_label=1, average="binary", zero_division=0
-    )
-    entry = {
-        "model": "BiLSTM_PyTorch",
-        "spam_precision": round(float(precision), 4),
-        "spam_recall": round(float(recall), 4),
-        "spam_f1": round(float(f1), 4),
-        "train_time_sec": round(float(train_sec), 4),
-        "infer_ms_per_msg": round(float(infer_ms), 4),
-        "confusion_matrix": confusion_matrix(y_test, preds).tolist(),
-    }
-    with (RESULTS_DIR / "metrics.jsonl").open("a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-
-    print("\n=== BiLSTM_PyTorch ===")
-    print(classification_report(y_test, preds, target_names=["ham", "spam"], digits=4))
-    print(f"Train: {train_sec:.3f}s | Latency: {infer_ms:.4f} ms/msg")
+        save_probs(name, val_probs, test_probs)
+        report_and_log(name, yva, val_probs, yte, test_probs, train_sec, infer_ms)
 
 
 if __name__ == "__main__":
